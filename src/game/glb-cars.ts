@@ -80,31 +80,99 @@ export function createGlbCar(id: GlbCarId, base: THREE.Group, paint: THREE.Color
     }
   })
   if (light) return { group, wheels: [] } // trânsito: sem pivôs de roda
-  // Sedan: junta pneu + roda de cada lado num pivô para girar; o Cutlass traz as quatro rodas numa só malha.
-  const wheels: THREE.Object3D[] = []
+  return { group, wheels: buildWheels(group) }
+}
+
+const WHEEL_MATERIAL = /(tire|tyre|pneu|luntai|lunta|wheel|rim|roda|jante|hub|disc|disk|brake|caliper|alloy)/i
+const WHEEL_SKIP = /(glass|light|arch|well|spare|steering|cover|vidro)/i
+export const TIRE_MATERIAL = /(tire|tyre|pneu|luntai|lunta|rubber|brake|disc|disk|caliper)/i
+
+/**
+ * Separa as rodas da malha: divide os triângulos dos materiais de roda/pneu por canto do carro
+ * e cria um pivô por roda (no espaço do carro, eixo X), para girarem e aceitarem a cor dos aros.
+ */
+function buildWheels(group: THREE.Group): THREE.Object3D[] {
   group.updateMatrixWorld(true)
-  const parts: THREE.Object3D[] = []
-  group.traverse(n => { if (/^generic-(tire-low|wheel)/.test(n.name)) parts.push(n) })
-  const buckets = new Map<string, THREE.Object3D[]>()
-  for (const p of parts) {
-    const c = new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())
-    const key = `${c.x > 0 ? 'R' : 'L'}${c.z > 0 ? 'F' : 'B'}`
-    buckets.set(key, [...(buckets.get(key) ?? []), p])
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert()
+  const box = new THREE.Box3().setFromObject(group)
+  const size = box.getSize(new THREE.Vector3())
+  const center = box.getCenter(new THREE.Vector3())
+  const meshes: THREE.Mesh[] = []
+  group.traverse(n => {
+    if (!(n instanceof THREE.Mesh)) return
+    const name = (n.material as THREE.Material).name
+    if (WHEEL_MATERIAL.test(name) && !WHEEL_SKIP.test(name)) meshes.push(n)
+  })
+  type Piece = { mesh: THREE.Mesh; geo: THREE.BufferGeometry }
+  const corners = new Map<string, Piece[]>()
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mid = new THREE.Vector3()
+  for (const mesh of meshes) {
+    const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry
+    const pos = src.getAttribute('position')
+    const nor = src.getAttribute('normal')
+    const uv = src.getAttribute('uv')
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+    const normalMat = new THREE.Matrix3().getNormalMatrix(rel)
+    const buckets = new Map<string, number[]>()
+    for (let t = 0; t < pos.count; t += 3) {
+      a.fromBufferAttribute(pos, t).applyMatrix4(rel)
+      b.fromBufferAttribute(pos, t + 1).applyMatrix4(rel)
+      c.fromBufferAttribute(pos, t + 2).applyMatrix4(rel)
+      mid.copy(a).add(b).add(c).multiplyScalar(1 / 3)
+      let key = 'rest'
+      if (Math.abs(mid.x - center.x) > size.x * 0.28 && Math.abs(mid.z - center.z) > size.z * 0.18 && mid.y < box.min.y + size.y * 0.5) {
+        key = `${mid.x > center.x ? 'R' : 'L'}${mid.z > center.z ? 'F' : 'B'}`
+      }
+      buckets.set(key, [...(buckets.get(key) ?? []), t])
+    }
+    const build = (tris: number[], toCar: boolean): THREE.BufferGeometry => {
+      const g = new THREE.BufferGeometry()
+      const p = new Float32Array(tris.length * 9)
+      const n = nor ? new Float32Array(tris.length * 9) : undefined
+      const u = uv ? new Float32Array(tris.length * 6) : undefined
+      tris.forEach((t, i) => {
+        for (let k = 0; k < 3; k += 1) {
+          const v = a.fromBufferAttribute(pos, t + k)
+          if (toCar) v.applyMatrix4(rel)
+          p.set([v.x, v.y, v.z], i * 9 + k * 3)
+          if (n && nor) { const w = b.fromBufferAttribute(nor, t + k); if (toCar) w.applyMatrix3(normalMat).normalize(); n.set([w.x, w.y, w.z], i * 9 + k * 3) }
+          if (u && uv) u.set([uv.getX(t + k), uv.getY(t + k)], i * 6 + k * 2)
+        }
+      })
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3))
+      if (n) g.setAttribute('normal', new THREE.BufferAttribute(n, 3))
+      if (u) g.setAttribute('uv', new THREE.BufferAttribute(u, 2))
+      return g
+    }
+    for (const [key, tris] of buckets) {
+      if (key === 'rest') continue
+      corners.set(key, [...(corners.get(key) ?? []), { mesh, geo: build(tris, true) }])
+    }
+    const rest = buckets.get('rest')
+    if (buckets.size > (rest ? 1 : 0)) {
+      if (rest && rest.length) mesh.geometry = build(rest, false)
+      else mesh.visible = false
+    }
   }
-  for (const [key, list] of buckets) {
-    const box = new THREE.Box3()
-    for (const p of list) box.expandByObject(p)
-    const center = box.getCenter(new THREE.Vector3())
+  const wheels: THREE.Object3D[] = []
+  for (const [key, pieces] of corners) {
+    const wb = new THREE.Box3()
+    for (const piece of pieces) { piece.geo.computeBoundingBox(); wb.union(piece.geo.boundingBox as THREE.Box3) }
+    if (wb.max.y - wb.min.y < 0.3) continue // sobra de freio/peça pequena, não é uma roda
     const pivot = new THREE.Group()
     pivot.name = `glb-wheel-${key}`
-    const host = list[0].parent ?? group
-    host.worldToLocal(center)
-    pivot.position.copy(center)
-    host.add(pivot)
-    for (const p of list) pivot.attach(p)
+    const wc = wb.getCenter(new THREE.Vector3())
+    pivot.position.copy(wc)
+    for (const piece of pieces) {
+      piece.geo.translate(-wc.x, -wc.y, -wc.z)
+      const m = new THREE.Mesh(piece.geo, piece.mesh.material)
+      m.castShadow = piece.mesh.castShadow
+      pivot.add(m)
+    }
+    group.add(pivot)
     wheels.push(pivot)
   }
-  return { group, wheels }
+  return wheels
 }
 
 export type GlbCustom = { rimColor: string; lamp: string; spoiler: string; suspension: string; exhaust: string; paint: THREE.ColorRepresentation }
@@ -116,10 +184,17 @@ const NOT_RIM = /(tire|tyre|pneu|brake|glass)/i
 export function customizeGlbCar(id: GlbCarId, car: THREE.Group, o: GlbCustom): void {
   const def = GLB_CARS[id]
   const rimRe = def.rim
+  // roda com um material só (pneu + aro juntos): pintar deixaria o pneu colorido, então não recolore
+  let hasTire = false
+  car.traverse(node => {
+    if (node instanceof THREE.Mesh && node.parent?.name.startsWith('glb-wheel-') && /(tire|tyre|pneu|luntai|lunta|rubber)/i.test((node.material as THREE.Material).name)) hasTire = true
+  })
   car.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return
     const m = node.material as THREE.MeshStandardMaterial
-    if (rimRe ? rimRe.test(m.name) : GENERIC_RIM.test(m.name) && !NOT_RIM.test(m.name)) {
+    const inWheel = node.parent?.name.startsWith('glb-wheel-') ?? false
+    const isRim = rimRe ? rimRe.test(m.name) : inWheel ? hasTire && !TIRE_MATERIAL.test(m.name) : GENERIC_RIM.test(m.name) && !NOT_RIM.test(m.name)
+    if (isRim) {
       m.color.set(o.rimColor)
       m.map = null
     } else if (/head(light|lamp)|farol|faro\b/i.test(m.name) && m.emissive) {
