@@ -18,7 +18,7 @@ import { Effects } from './fx'
 import { createSupercar, loadedSupercar } from './supercar'
 import { trafficCarsForStage, type GlbCarId } from './glb-car-list'
 import { countryOfCity } from './career/world'
-import { createGlbCar, isGlbCar, loadedGlbCar, preloadGlbCar } from './glb-cars'
+import { customizeGlbCar, createGlbCar, isGlbCar, loadedGlbCar, preloadGlbCar } from './glb-cars'
 import { TINT_OPTIONS, WHEEL_OPTIONS } from './economy'
 import type { ScenarioId } from './scenarios'
 import type { PlayerVehicleId } from '../engine/save'
@@ -153,6 +153,11 @@ export class RaceGame {
       const tintOpt = TINT_OPTIONS.find(o => o.id === tint) ?? TINT_OPTIONS[0]
       const car = createGlbCar(model as GlbCarId, glb, paint, { color: tintOpt.color, opacity: tint === 'dark' ? 0.92 : tint === 'light' ? 0.5 : 0.75 })
       this.playerWheels = car.wheels
+      customizeGlbCar(model as GlbCarId, car.group, {
+        rimColor: WHEEL_OPTIONS.find(o => o.id === wheels)?.color ?? WHEEL_OPTIONS[0].color,
+        lamp: headlights === 'led' ? '#bfe3ff' : headlights === 'xenon' ? '#e6f0ff' : '#fff1c9',
+        spoiler, suspension, exhaust, paint,
+      })
       return car.group
     }
     const template = model === 'supercar' ? loadedSupercar() : undefined
