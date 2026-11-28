@@ -229,7 +229,7 @@ export class RaceUI {
     const grid = this.root.querySelector<HTMLElement>('.garage-grid')
     if (grid) {
       const premium = [...[...GLB_CAR_LIST].sort((x, y) => x.price - y.price).map(c => ({ id: c.id as PlayerVehicleId, label: c.label as string, utility: undefined as string | undefined, premium: c.type as string })), { id: SUPERCAR.id as PlayerVehicleId, label: SUPERCAR.label as string, utility: undefined as string | undefined, premium: 'ESPORTIVO' }]
-      grid.innerHTML = [...BRAZILIAN_TRAFFIC_MODELS, ...premium].map(model => {
+      grid.innerHTML = [...BRAZILIAN_TRAFFIC_MODELS.filter(m => m.id === 'gol-g5'), ...premium].map(model => {
         const active = model.id === selected
         const owned = unlocked.includes(model.id)
         const type = 'premium' in model ? model.premium : model.utility === 'pickup' ? 'PICAPE' : model.utility === 'van' ? 'UTILITÁRIO' : 'HATCH'

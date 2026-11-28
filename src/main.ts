@@ -12,6 +12,7 @@ import { SAVE_KEY, SaveStore, insertScore, type PlayerVehicleId } from './engine
 import { preloadSupercar } from './game/supercar'
 import type { ScenarioId } from './game/scenarios'
 import { RaceGame, type RaceResult } from './game/race-game'
+import { warmGlbCars } from './game/glb-cars'
 import { POWERS, buyPowerUpgrade } from './game/powers'
 import { cityDifficulty, applyRun, contractLive, deliverContract, describeObjective, generateObjective, isUnlocked, buyCity, buyCountry, cityById, cityMultiplier, countryById, countryOfCity, rankLevel, rankLabel, requiredRank, vehicleUnlockId, xpForRun, type Contract, type RunSummary } from './game/career'
 import { calculateRacePayout, purchaseVehicle as buyVehicle, purchasePaint as buyPaint, purchaseWheels as buyWheels, purchaseTint as buyTint, purchaseSpoiler as buySpoiler, purchaseSuspension as buySuspension, purchaseExhaust as buyExhaust, purchaseHeadlights as buyHeadlights } from './game/economy'
@@ -345,6 +346,7 @@ async function boot(): Promise<void> {
   ui.setBootProgress(1, 'A cidade está pronta.')
   input.sensitivity = save.data.sensitivity
   showTitleScreen()
+  window.setTimeout(() => { void warmGlbCars(save.data.unlockedVehicles) }, 6000)
 
   const currentGame = game
   loop = new GameLoop({

@@ -251,3 +251,13 @@ export function customizeGlbCar(id: GlbCarId, car: THREE.Group, o: GlbCustom): v
   car.add(extras)
   car.position.y -= drop
 }
+
+/** Baixa em segundo plano, um de cada vez, os modelos dos carros do jogador para a garagem abrir sem esperar. */
+export async function warmGlbCars(models: readonly string[]): Promise<void> {
+  for (const model of models) {
+    const id = glbIdFor(model)
+    if (!id || loadedGlbCar(id)) continue
+    try { await preloadGlbCar(id) } catch { /* tenta de novo quando o jogador escolher */ }
+    await new Promise(resolve => setTimeout(resolve, 900))
+  }
+}

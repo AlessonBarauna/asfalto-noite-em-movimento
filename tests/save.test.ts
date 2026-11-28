@@ -22,7 +22,12 @@ describe('save', () => {
   it('migrates version 1 saves and validates the selected vehicle', () => {
     expect(parseSave(JSON.stringify({ version: 1, playerName: 'AL', leaderboard: [] })).version).toBe(8)
     expect(parseSave(JSON.stringify({ version: 1, playerVehicle: 'not-a-car' })).playerVehicle).toBe('gol-g5')
-    expect(parseSave(JSON.stringify({ version: 8, unlockedVehicles: ['gol-g5', 'saveiro'], playerVehicle: 'saveiro', credits: 275 })).playerVehicle).toBe('saveiro')
+    expect(parseSave(JSON.stringify({ version: 8, unlockedVehicles: ['gol-g5', 'versa'], playerVehicle: 'versa', credits: 275 })).playerVehicle).toBe('versa')
+    // carros antigos saíram da garagem: o valor volta como crédito e o carro volta a ser o Gol
+    const refunded = parseSave(JSON.stringify({ version: 8, unlockedVehicles: ['gol-g5', 'saveiro'], playerVehicle: 'saveiro', credits: 275 }))
+    expect(refunded.playerVehicle).toBe('gol-g5')
+    expect(refunded.unlockedVehicles).toEqual(['gol-g5'])
+    expect(refunded.credits).toBe(275 + 2200)
     expect(parseSave(JSON.stringify({ version: 2, credits: 275 })).credits).toBe(275)
     expect(parseSave(JSON.stringify({ version: 3, credits: -10, lifetimeCredits: 99.8, completedRuns: 4 })).credits).toBe(0)
     expect(parseSave(JSON.stringify({ version: 3, credits: 10, lifetimeCredits: 99.8, completedRuns: 4 })).lifetimeCredits).toBe(99)

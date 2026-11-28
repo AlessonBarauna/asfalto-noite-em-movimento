@@ -71,20 +71,17 @@ export const GLB_CAR_LIST = [
 export type GlbCarId = (typeof GLB_CAR_LIST)[number]['id']
 
 /** Carros fora do trânsito (a versão leve ficou sem forma). */
-const NO_TRAFFIC: readonly string[] = ['m4-csl', 'f1-sf23']
+export const NO_TRAFFIC: readonly string[] = ['m4-csl', 'f1-sf23']
 
 /**
  * Carros que circulam no trânsito de uma fase do mapa (1 = Brasil … 8 = Europa famosa):
  * fases baratas pegam os populares, as caras pegam esportivos e superesportivos.
- * Janela deslizante sobre o catálogo ordenado por preço; sempre inclui alguns carros mais simples.
+ * Janela deslizante de `count` carros sobre o catálogo ordenado por preço (todos aparecem em alguma fase).
  */
-export function trafficCarsForStage(stage: number, count = 8): GlbCarId[] {
+export function trafficCarsForStage(stage: number, count = 14): GlbCarId[] {
   const sorted = GLB_CAR_LIST.filter(c => !NO_TRAFFIC.includes(c.id)).sort((a, b) => a.price - b.price)
   const n = sorted.length
   const t = Math.min(1, Math.max(0, (stage - 1) / 7))
-  const width = Math.max(count, Math.round(n * 0.4))
-  const start = Math.round(t * (n - width))
-  const window = sorted.slice(start, start + width)
-  const step = window.length / count
-  return Array.from({ length: count }, (_, i) => window[Math.min(window.length - 1, Math.floor(i * step))].id)
+  const start = Math.round(t * Math.max(0, n - count))
+  return sorted.slice(start, start + count).map(c => c.id)
 }
