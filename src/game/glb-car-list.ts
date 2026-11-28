@@ -7,6 +7,10 @@ export type GlbCarDef = {
   length: number
   /** Material(is) de pintura que a garagem pode recolorir; sem isso o carro mantém a cor de fábrica. */
   paint?: RegExp
+  /** Pintura embutida na textura: a cor da garagem multiplica a textura em vez de substituí-la. */
+  mul?: boolean
+  /** Material das rodas (aro) que a garagem pode recolorir. */
+  rim?: RegExp
   /** Giro em Y (rad) para a frente apontar para +Z; sem isso é detectado pelo eixo mais comprido. */
   yaw?: number
   /** Soma meia volta ao giro detectado (modelo que veio de costas). */
@@ -17,13 +21,13 @@ export type GlbCarDef = {
 
 export const GLB_CAR_LIST = [
   { id: 'versa', label: 'Nissan Versa', type: 'SEDÃ', length: 4.4, paint: /carpaint1$/, rank: 4, price: 1400 },
-  { id: 'hb20-2025', label: 'HB20 2025', type: 'HATCH', length: 4.1, rank: 5, price: 1700 },
+  { id: 'hb20-2025', label: 'HB20 2025', type: 'HATCH', length: 4.1, paint: /^Material$/, mul: true, rank: 5, price: 1700 },
   { id: 'hb20s', label: 'HB20S 2025', type: 'SEDÃ', length: 4.5, paint: /^material$/, rank: 5, price: 1800 },
   { id: 'fusion', label: 'Ford Fusion 2010', type: 'SEDÃ', length: 4.8, paint: /^FUSION$/, rank: 5, price: 1900 },
-  { id: 'kicks', label: 'Nissan Kicks', type: 'SUV', length: 4.3, paint: /^material$/, rank: 5, price: 2000 },
+  { id: 'kicks', label: 'Nissan Kicks', type: 'SUV', length: 4.3, paint: /^material$/, rim: /^silver$/, rank: 5, price: 2000 },
   { id: 'dolphin', label: 'BYD Dolphin', type: 'ELÉTRICO', length: 4.1, paint: /^(PCrPaint_2|CarPaint_1)$/, rank: 6, price: 2400 },
-  { id: 'focus-rs', label: 'Ford Focus RS', type: 'HATCH ESPORTIVO', length: 4.4, paint: /(CarPaint2|Base_004)/, rank: 6, price: 2800 },
-  { id: 'cybertruck', label: 'Tesla Cybertruck', type: 'PICAPE ELÉTRICA', length: 5.0, rank: 6, price: 3000 },
+  { id: 'focus-rs', label: 'Ford Focus RS', type: 'HATCH ESPORTIVO', length: 4.4, paint: /(CarPaint2|Base_004)/, rim: /Tire_Hub/, rank: 6, price: 2800 },
+  { id: 'cybertruck', label: 'Tesla Cybertruck', type: 'PICAPE ELÉTRICA', length: 5.0, paint: /^Material$/, rank: 6, price: 3000 },
   { id: 'sedan', label: 'Sedan Executivo', type: 'SEDÃ', length: 4.5, paint: /^Car_Paint/, rank: 7, price: 3200 },
   { id: 'seal', label: 'BYD Seal', type: 'ELÉTRICO', length: 4.8, paint: /^(Car_Paint|carp_2)$/, rank: 7, price: 3400 },
   { id: 'cutlass', label: 'Cutlass Supreme ’71', type: 'CLÁSSICO', length: 4.6, paint: /^M_Paint/, rank: 8, price: 4200 },
@@ -34,8 +38,8 @@ export const GLB_CAR_LIST = [
   { id: 'roadster', label: 'Tesla Roadster', type: 'ESPORTIVO', length: 4.4, paint: /^car_main_paint$/, rank: 9, price: 6500 },
   { id: 'ford-gt', label: 'Ford GT 2017', type: 'SUPERESPORTIVO', length: 4.6, paint: /Paint_Material$/, rank: 10, price: 7500 },
   { id: 'mustang-gtd', label: 'Mustang GTD', type: 'SUPERESPORTIVO', length: 4.8, paint: /Paint_Material1$/, rank: 10, price: 8500 },
-  { id: 'g-wagon', label: 'Mercedes Classe G', type: 'SUV', length: 4.9, rank: 7, price: 3800 },
-  { id: 'm4-competition', label: 'BMW M4 Competition', type: 'ESPORTIVO', length: 4.8, rank: 8, price: 4600 },
+  { id: 'g-wagon', label: 'Mercedes Classe G', type: 'SUV', length: 4.9, paint: /^Material\.001$/, rank: 7, price: 3800 },
+  { id: 'm4-competition', label: 'BMW M4 Competition', type: 'ESPORTIVO', length: 4.8, paint: /^Material_692$/, rank: 8, price: 4600 },
   { id: 'm2-adro', label: 'BMW M2 ADRO', type: 'ESPORTIVO', length: 4.5, paint: /PaintTNR_Material/, rank: 8, price: 4700 },
   { id: 'm2-vorsteiner', label: 'BMW M2 Vorsteiner', type: 'ESPORTIVO', length: 4.5, paint: /PaintTNR_Material/, rank: 8, price: 4800 },
   { id: 'bmw-xm', label: 'BMW XM', type: 'SUV', length: 5.1, paint: /Cape_York_Green_Metallic/, rank: 8, price: 5200 },
@@ -48,12 +52,12 @@ export const GLB_CAR_LIST = [
   { id: 'sp38', label: 'Ferrari SP38 Deborah', type: 'SUPERESPORTIVO', length: 4.7, paint: /^PAINT$/, rank: 10, price: 10000 },
   { id: 'laferrari', label: 'Ferrari LaFerrari', type: 'SUPERESPORTIVO', length: 4.7, paint: /^Body$/, rank: 10, price: 11000 },
   { id: 'psx-sedan', label: 'Sedan PSX', type: 'RETRÔ', length: 4.4, rank: 2, price: 300 },
-  { id: 'uno-2001', label: 'Fiat Uno 2001', type: 'HATCH', length: 3.7, rank: 2, price: 500 },
+  { id: 'uno-2001', label: 'Fiat Uno 2001', type: 'HATCH', length: 3.7, paint: /^Material\.004$/, rank: 2, price: 500 },
   { id: 'gol-gti', flip: true, label: 'VW Gol GTi 1999', type: 'HATCH ESPORTIVO', length: 3.8, paint: /^Paint$/, rank: 3, price: 900 },
   { id: 'toyama-xr', label: 'Toyama XR', type: 'SEDÃ', length: 4.5, paint: /^Body_Paint$/, rank: 4, price: 1300 },
   { id: 'onix-rs', flip: true, label: 'Chevrolet Onix', type: 'HATCH', length: 3.9, paint: /^primary$/, rank: 4, price: 1500 },
-  { id: 'gol-g5-real', flip: true, label: 'VW Gol G5 (realista)', type: 'HATCH', length: 3.9, rank: 4, price: 1500 },
-  { id: 'onix-2024', label: 'Chevrolet Onix 2024', type: 'HATCH', length: 4.2, rank: 5, price: 2100 },
+  { id: 'gol-g5-real', flip: true, label: 'VW Gol G5 (realista)', type: 'HATCH', length: 3.9, paint: /^auto_22$/, rank: 4, price: 1500 },
+  { id: 'onix-2024', label: 'Chevrolet Onix 2024', type: 'HATCH', length: 4.2, paint: /^ID74$/, rank: 5, price: 2100 },
   { id: 'cadillac-75', label: 'Cadillac 75 1953', type: 'CLÁSSICO', length: 5.6, paint: /^Body$/, rank: 6, price: 2600 },
   { id: 'm3-sedan', flip: true, label: 'BMW M3 Sedan 2013', type: 'ESPORTIVO', length: 4.7, paint: /^body$/, rank: 8, price: 4900 },
   { id: 'yangwang-u9', label: 'BYD Yangwang U9', type: 'SUPERESPORTIVO', length: 4.97, paint: /Carpaint$/, rank: 10, price: 9800 },

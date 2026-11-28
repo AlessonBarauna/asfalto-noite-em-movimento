@@ -68,7 +68,7 @@ export function createGlbCar(id: GlbCarId, base: THREE.Group, paint: THREE.Color
     node.material = mat
     const m = mat as THREE.MeshStandardMaterial
     if (paintRe?.test(m.name)) {
-      m.map = null // o atlas de cores do modelo cede lugar à tinta escolhida na garagem
+      if (!GLB_CARS[id].mul) m.map = null // o atlas de cores do modelo cede lugar à tinta escolhida na garagem
       m.color.copy(color)
       m.envMapIntensity = 1.5
       m.roughness = Math.min(m.roughness, 0.35)
@@ -105,4 +105,58 @@ export function createGlbCar(id: GlbCarId, base: THREE.Group, paint: THREE.Color
     wheels.push(pivot)
   }
   return { group, wheels }
+}
+
+export type GlbCustom = { rimColor: string; lamp: string; spoiler: string; suspension: string; exhaust: string; paint: THREE.ColorRepresentation }
+
+const GENERIC_RIM = /(rim|jante|alloy|hub)/i
+const NOT_RIM = /(tire|tyre|pneu|brake|glass)/i
+
+/** Aplica ao carro realista as opções da garagem: aros, faróis, rebaixamento, aerofólio e escapamento. */
+export function customizeGlbCar(id: GlbCarId, car: THREE.Group, o: GlbCustom): void {
+  const def = GLB_CARS[id]
+  const rimRe = def.rim
+  car.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return
+    const m = node.material as THREE.MeshStandardMaterial
+    if (rimRe ? rimRe.test(m.name) : GENERIC_RIM.test(m.name) && !NOT_RIM.test(m.name)) {
+      m.color.set(o.rimColor)
+      m.map = null
+    } else if (/head(light|lamp)|farol|faro\b/i.test(m.name) && m.emissive) {
+      m.emissive.set(o.lamp)
+      m.emissiveIntensity = 1.6
+    }
+  })
+  car.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(car)
+  const width = box.max.x - box.min.x
+  const rearZ = box.min.z
+  const height = box.max.y - box.min.y
+  const drop = o.suspension === 'slammed' ? 0.1 : o.suspension === 'lowered' ? 0.05 : 0
+  const extras = new THREE.Group()
+  extras.name = 'glb-garage-extras'
+  if (o.spoiler === 'street') {
+    const mat = new THREE.MeshStandardMaterial({ color: '#111417', roughness: 0.4, metalness: 0.5 })
+    const y = box.min.y + height * 0.76
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(width * 0.8, 0.045, 0.26), mat)
+    blade.position.set(0, y, rearZ + 0.32)
+    extras.add(blade)
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.07), mat)
+      post.position.set(side * width * 0.3, y - 0.08, rearZ + 0.34)
+      extras.add(post)
+    }
+  }
+  if (o.exhaust !== 'stock') {
+    const mat = new THREE.MeshStandardMaterial({ color: '#aeb8bd', metalness: 0.94, roughness: 0.18 })
+    const xs = o.exhaust === 'dual' ? [-width * 0.27, width * 0.27] : [width * 0.27]
+    for (const x of xs) {
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.2, 16), mat)
+      tip.rotation.x = Math.PI / 2
+      tip.position.set(x, box.min.y + 0.3, rearZ + 0.02)
+      extras.add(tip)
+    }
+  }
+  car.add(extras)
+  car.position.y -= drop
 }
