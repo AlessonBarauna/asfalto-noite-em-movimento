@@ -8,6 +8,20 @@ import { GLB_CAR_LIST, type GlbCarDef, type GlbCarId } from './glb-car-list'
 export const GLB_CARS: Record<string, GlbCarDef> = Object.fromEntries(GLB_CAR_LIST.map(c => [c.id, c]))
 export const isGlbCar = (id: string): id is GlbCarId => id in GLB_CARS
 
+/** Carros antigos feitos no código passam a usar o modelo realista equivalente. */
+export const LEGACY_TO_GLB: Readonly<Record<string, GlbCarId>> = {
+  'gol-g5': 'gol-g5-real',
+  uno: 'uno-2001',
+  onix: 'onix-2024',
+  hb20: 'hb20-2025',
+}
+
+/** Id do modelo realista a usar para um carro do jogador (o próprio, ou o equivalente do legado). */
+export function glbIdFor(model: string): GlbCarId | undefined {
+  if (isGlbCar(model)) return model
+  return LEGACY_TO_GLB[model]
+}
+
 const cache = new Map<string, Promise<THREE.Group>>()
 const ready = new Map<string, THREE.Group>()
 
@@ -123,7 +137,9 @@ function buildWheels(group: THREE.Group): THREE.Object3D[] {
       if (Math.abs(mid.x - center.x) > size.x * 0.28 && Math.abs(mid.z - center.z) > size.z * 0.18 && mid.y < box.min.y + size.y * 0.5) {
         key = `${mid.x > center.x ? 'R' : 'L'}${mid.z > center.z ? 'F' : 'B'}`
       }
-      buckets.set(key, [...(buckets.get(key) ?? []), t])
+      const list = buckets.get(key)
+      if (list) list.push(t)
+      else buckets.set(key, [t])
     }
     const build = (tris: number[], toCar: boolean): THREE.BufferGeometry => {
       const g = new THREE.BufferGeometry()

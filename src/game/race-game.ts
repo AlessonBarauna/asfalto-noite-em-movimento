@@ -10,7 +10,7 @@ import { calculateScore, clampSteering, cruiseSpeed, hasTrafficSpawnGap, laneCen
 import type { TrafficKind } from './race-rules'
 import { RaceWorld } from './race-world'
 import { createGolG5Model } from './gol-g5'
-import { BRAZILIAN_TRAFFIC_MODELS, createBrazilianTrafficVehicle } from './traffic-vehicles'
+import { BRAZILIAN_TRAFFIC_MODELS, createBrazilianTrafficVehicle, type BrazilianTrafficModel } from './traffic-vehicles'
 import { tuning } from './tuning'
 import { applyGarageVisuals } from './garage-visuals'
 import { PowerFx } from './power-fx'
@@ -21,7 +21,7 @@ import { Effects } from './fx'
 import { createSupercar, loadedSupercar } from './supercar'
 import { trafficCarsForStage, type GlbCarId } from './glb-car-list'
 import { countryOfCity } from './career/world'
-import { customizeGlbCar, createGlbCar, isGlbCar, loadedGlbCar, preloadGlbCar } from './glb-cars'
+import { customizeGlbCar, createGlbCar, glbIdFor, loadedGlbCar, preloadGlbCar } from './glb-cars'
 import { TINT_OPTIONS, WHEEL_OPTIONS } from './economy'
 import type { ScenarioId } from './scenarios'
 import type { PlayerVehicleId } from '../engine/save'
@@ -138,6 +138,10 @@ export class RaceGame {
     this.player.add(this.playerVisual)
     const initialCar = this.buildPlayerCar(sounds.playerVehicle ?? 'gol-g5', sounds.playerPaint ?? PLAYER_PAINT, sounds.playerWheels ?? 'alloy', sounds.playerTint ?? 'smoke', sounds.playerSpoiler ?? 'none', sounds.playerSuspension ?? 'stock', sounds.playerExhaust ?? 'stock', sounds.playerHeadlights ?? 'halogen')
     this.playerVisual.add(initialCar)
+    const startModel = sounds.playerVehicle ?? 'gol-g5'
+    const startGlb = glbIdFor(startModel)
+    // O carro inicial realista é baixado em seguida; assim o modelo antigo some assim que o novo chega.
+    if (startGlb && !loadedGlbCar(startGlb)) this.setPlayerVehicle(startModel, String(sounds.playerPaint ?? PLAYER_PAINT), sounds.playerWheels ?? 'alloy', sounds.playerTint ?? 'smoke', sounds.playerSpoiler ?? 'none', sounds.playerSuspension ?? 'stock', sounds.playerExhaust ?? 'stock', sounds.playerHeadlights ?? 'halogen')
     this.player.rotation.y = Math.PI // The player car faces +Z; rotate it toward the road's -Z direction.
     this.player.position.set(0, 0.02, RACE_CONFIG.playerZ)
     this.createTrafficPool()
@@ -162,12 +166,13 @@ export class RaceGame {
 
   private buildPlayerCar(model: PlayerVehicleId, paint: THREE.ColorRepresentation, wheels: string, tint: string, spoiler: string, suspension: string, exhaust: string, headlights: string): THREE.Group {
     this.playerWheels = []
-    const glb = isGlbCar(model) ? loadedGlbCar(model) : undefined
-    if (glb) {
+    const glbId = glbIdFor(model)
+    const glb = glbId ? loadedGlbCar(glbId) : undefined
+    if (glb && glbId) {
       const tintOpt = TINT_OPTIONS.find(o => o.id === tint) ?? TINT_OPTIONS[0]
-      const car = createGlbCar(model as GlbCarId, glb, paint, { color: tintOpt.color, opacity: tint === 'dark' ? 0.92 : tint === 'light' ? 0.5 : 0.75 })
+      const car = createGlbCar(glbId, glb, paint, { color: tintOpt.color, opacity: tint === 'dark' ? 0.92 : tint === 'light' ? 0.5 : 0.75 })
       this.playerWheels = car.wheels
-      customizeGlbCar(model as GlbCarId, car.group, {
+      customizeGlbCar(glbId, car.group, {
         rimColor: WHEEL_OPTIONS.find(o => o.id === wheels)?.color ?? WHEEL_OPTIONS[0].color,
         lamp: headlights === 'led' ? '#bfe3ff' : headlights === 'xenon' ? '#e6f0ff' : '#fff1c9',
         spoiler, suspension, exhaust, paint,
@@ -190,7 +195,7 @@ export class RaceGame {
       })
       return car.group
     }
-    const car = model === 'gol-g5' || model === 'supercar' || isGlbCar(model) ? createGolG5Model(paint) : createBrazilianTrafficVehicle(model, paint)
+    const car = model === 'gol-g5' || model === 'supercar' ? createGolG5Model(paint) : createBrazilianTrafficVehicle(model as BrazilianTrafficModel, paint)
     applyGarageVisuals(car, wheels, tint, spoiler, suspension, exhaust, headlights)
     return car
   }
@@ -199,10 +204,11 @@ export class RaceGame {
     this.playerVisual.clear()
     this.playerVisual.add(this.buildPlayerCar(model, paint, wheels, tint, spoiler, suspension, exhaust, headlights))
     this.wantedVehicle = `${model}|${paint}|${wheels}|${tint}|${spoiler}|${suspension}|${exhaust}|${headlights}`
-    if (isGlbCar(model) && !loadedGlbCar(model)) {
+    const glbId = glbIdFor(model)
+    if (glbId && !loadedGlbCar(glbId)) {
       // O modelo é baixado só quando escolhido; enquanto isso fica o Gol, e a troca acontece ao terminar.
       const wanted = this.wantedVehicle
-      void preloadGlbCar(model).then(() => {
+      void preloadGlbCar(glbId).then(() => {
         if (this.wantedVehicle === wanted) this.setPlayerVehicle(model, paint, wheels, tint, spoiler, suspension, exhaust, headlights)
       }).catch(() => undefined)
     }
@@ -573,11 +579,40 @@ export class RaceGame {
     this.trafficStage = stage
     const ids = trafficCarsForStage(stage)
     void Promise.allSettled(ids.map(id => preloadGlbCar(id, true))).then(() => {
-      if (this.trafficStage === stage) this.trafficIds = ids.filter(id => loadedGlbCar(id, true))
+      if (this.trafficStage !== stage) return
+      this.trafficIds = ids.filter(id => loadedGlbCar(id, true))
+      this.prepareTraffic()
     })
   }
 
   /** Troca o visual de um carro parado na fila (nunca de um carro em cena). */
+  /** Monta os carros realistas do trânsito de uma vez (fora da pista) e já sobe as texturas para a placa de vídeo. */
+  private prepareTraffic(): void {
+    for (const car of this.traffic) {
+      if (car.active) continue
+      this.assignTrafficModel(car)
+      car.root.traverse(node => {
+        const map = node instanceof THREE.Mesh ? (node.material as THREE.MeshStandardMaterial).map : null
+        if (map) this.renderer.gl.initTexture(map)
+      })
+    }
+    this.warmUp()
+  }
+
+  /** Compila os shaders de tudo que pode surgir na pista (trânsito, turbinas, cabine) antes de aparecer, evitando travadas. */
+  private warmUp(): void {
+    const hidden: THREE.Object3D[] = []
+    const show = (obj: THREE.Object3D | undefined) => {
+      if (obj && !obj.visible) { hidden.push(obj); obj.visible = true }
+    }
+    for (const car of this.traffic) show(car.root)
+    show(this.wings)
+    show(this.aura)
+    for (const proto of this.pickupProtos.values()) show(proto)
+    try { this.renderer.gl.compile(this.world.scene, this.camera) } catch { /* sem aquecimento, o jogo segue normal */ }
+    for (const obj of hidden) obj.visible = false
+  }
+
   private assignTrafficModel(car: TrafficCar): void {
     if ((car.kind !== 'sedan' && car.kind !== 'suv') || this.trafficIds.length === 0) return
     const carSlots = this.traffic.filter(c => c.kind === 'sedan' || c.kind === 'suv')

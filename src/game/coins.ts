@@ -17,6 +17,8 @@ export class Coins {
   private readonly material = new THREE.MeshBasicMaterial({ color: '#ffc928', toneMapped: false })
   private readonly rim = new THREE.MeshBasicMaterial({ color: '#fff0a8', toneMapped: false })
   private readonly halo: THREE.SpriteMaterial
+  private readonly edgeGeo = new THREE.TorusGeometry(0.3, 0.035, 6, 20).rotateY(Math.PI / 2)
+  private readonly bigEdgeGeo = new THREE.TorusGeometry(0.3, 0.045, 8, 24).rotateY(Math.PI / 2)
   private readonly bigMaterial = new THREE.MeshBasicMaterial({ color: '#ffe066', toneMapped: false })
   private readonly bigRim = new THREE.MeshBasicMaterial({ color: '#ff5a2a', toneMapped: false })
   private readonly bigHalo: THREE.SpriteMaterial
@@ -34,7 +36,7 @@ export class Coins {
 
   private spawnBig(x: number, z: number): void {
     const coin = new THREE.Mesh(this.geometry, this.bigMaterial)
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 24).rotateY(Math.PI / 2), this.bigRim)
+    const ring = new THREE.Mesh(this.bigEdgeGeo, this.bigRim)
     const glow = new THREE.Sprite(this.bigHalo)
     glow.scale.set(2.6, 2.6, 1)
     coin.add(ring, glow)
@@ -47,7 +49,7 @@ export class Coins {
 
   private spawn(x: number, z: number): void {
     const coin = new THREE.Mesh(this.geometry, this.material)
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 20).rotateY(Math.PI / 2), this.rim)
+    const edge = new THREE.Mesh(this.edgeGeo, this.rim)
     const glow = new THREE.Sprite(this.halo)
     glow.scale.set(1.5, 1.5, 1)
     coin.add(edge, glow)
