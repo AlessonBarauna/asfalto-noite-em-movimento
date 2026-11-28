@@ -15,6 +15,7 @@ export type RaceUiState = {
   speedKmh: number
   lives: number
   nearMisses: number
+  coins?: number
   nitro: number
   power?: { label: string; color: string; fraction: number } | null
   contract?: { title: string; text: string; fraction: number; state: 'active' | 'done' | 'failed'; note: string } | null
@@ -54,6 +55,7 @@ export type RaceUiActions = {
   buyCity(id: string): void
   setSensitivity(value: number): void
   toggleSound(): void
+  toggleCamera(): void
 }
 
 export class RaceUI {
@@ -141,6 +143,8 @@ export class RaceUI {
         if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, power.fraction))})`
       }
     }
+    const coins = this.root.querySelector<HTMLElement>('.hud-coins')
+    if (coins) coins.textContent = state.coins ? `🪙 ${state.coins}` : ''
     const miss = this.root.querySelector<HTMLElement>('.hud-near-miss')
     if (miss) miss.textContent = state.nearMisses ? `${state.nearMisses} ${copy['results.nearMiss']}` : ''
   }
@@ -357,6 +361,7 @@ export class RaceUI {
     if (!button) return
     switch (button.dataset.action) {
       case 'play': this.actions.start(); break
+      case 'camera': this.actions.toggleCamera(); break
       case 'pause': this.actions.pause(); break
       case 'resume': this.actions.resume(); break
       case 'restart': this.actions.restart(); break
@@ -574,8 +579,8 @@ export class RaceUI {
   <div class="title-wallet">SALDO <b><span class="wallet-balance">0</span> CR</b></div><div class="title-best">RECORDE LOCAL <b class="title-best-value">0</b><span class="title-sub">MAIOR DISTÂNCIA <i class="title-dist-value">0 km</i></span><span class="title-sub">TOTAL RODADO <i class="title-total-value">0 km</i></span></div>
 </section>
 <section class="screen screen-hud" data-screen="hud">
-  <div class="hud-top"><div class="hud-block"><div class="hud-score-label">${copy['hud.score']}</div><div class="hud-score-value">0</div><div class="hud-meta"><span class="hud-distance-value">0,00 KM</span><span class="hud-near-miss"></span></div></div>
-    <div class="hud-right"><div class="hud-block hud-speed"><div class="gauge"><svg viewBox="0 0 120 120" aria-hidden="true"><path class="gauge-track" d="M 25.1 94.9 A 48 48 0 1 1 94.9 94.9" pathLength="100"/><path class="gauge-fill" d="M 25.1 94.9 A 48 48 0 1 1 94.9 94.9" pathLength="100"/></svg><div class="gauge-read"><div class="hud-speed-value">0</div><small>${copy['hud.speed']}</small></div></div><div class="hud-speed-label">${copy['hud.damage']}</div><div class="damage-row"><i class="damage"></i><i class="damage"></i><i class="damage"></i></div></div><button class="pause-btn" data-action="pause" aria-label="${copy['menu.pause']}">${icon('pause', 20)}</button></div>
+  <div class="hud-top"><div class="hud-block"><div class="hud-score-label">${copy['hud.score']}</div><div class="hud-score-value">0</div><div class="hud-meta"><span class="hud-distance-value">0,00 KM</span><span class="hud-near-miss"></span><span class="hud-coins"></span></div></div>
+    <div class="hud-right"><div class="hud-block hud-speed"><div class="gauge"><svg viewBox="0 0 120 120" aria-hidden="true"><path class="gauge-track" d="M 25.1 94.9 A 48 48 0 1 1 94.9 94.9" pathLength="100"/><path class="gauge-fill" d="M 25.1 94.9 A 48 48 0 1 1 94.9 94.9" pathLength="100"/></svg><div class="gauge-read"><div class="hud-speed-value">0</div><small>${copy['hud.speed']}</small></div></div><div class="hud-speed-label">${copy['hud.damage']}</div><div class="damage-row"><i class="damage"></i><i class="damage"></i><i class="damage"></i></div></div><button class="pause-btn" data-action="camera" aria-label="Câmera" title="Câmera (V)">👁</button><button class="pause-btn" data-action="pause" aria-label="${copy['menu.pause']}">${icon('pause', 20)}</button></div>
   </div>
   <div class="nitro-widget"><div class="nitro-label"><span>${icon('bolt', 14)} ${copy['hud.nitro']}</span><kbd>F</kbd></div><div class="nitro-track"><i></i></div></div>
   <div class="contract-widget"><div class="cw-top"><b></b><em></em></div><div class="cw-text"></div><span><i></i></span></div>
