@@ -277,6 +277,13 @@ export class Soundscape {
     this.tone(f * 1.5, f * 1.5, 0.16, 'triangle', 0.08, 0.06)
   }
 
+  /** Fanfarra curta da moeda grande (100 créditos). */
+  bigCoin(): void {
+    if (this.ctx.state !== 'running') return
+    ;[659.25, 783.99, 987.77, 1318.5, 1567.98].forEach((f, i) => this.tone(f, f * 1.004, 0.3, 'triangle', 0.14, i * 0.07))
+    this.tone(1318.5, 1318.5, 0.5, 'sine', 0.1, 0.35)
+  }
+
   powerEnd(): void {
     if (this.ctx.state !== 'running') return
     ;[784, 523.25, 392].forEach((f, i) => this.tone(f, f * 0.98, 0.22, 'triangle', 0.13, i * 0.1))
