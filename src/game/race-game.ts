@@ -14,7 +14,7 @@ import { BRAZILIAN_TRAFFIC_MODELS, createBrazilianTrafficVehicle } from './traff
 import { tuning } from './tuning'
 import { applyGarageVisuals } from './garage-visuals'
 import { PowerFx } from './power-fx'
-import { Coins } from './coins'
+import { Coins, BIG_COIN_VALUE } from './coins'
 import { Pedestrians } from './pedestrians'
 import { createCockpit } from './cockpit'
 import { Effects } from './fx'
@@ -428,7 +428,13 @@ export class RaceGame {
     this.coinStreakTimer = Math.max(0, this.coinStreakTimer - dt)
     if (this.coinStreakTimer <= 0) this.coinStreak = 0
     const gotCoins = this.coinField.update(movement, dt, this.elapsed, { x: this.x, z: RACE_CONFIG.playerZ, altitude: this.altitude }, laneCenter, this.random, RACE_CONFIG.spawnDistance, true)
-    for (let i = 0; i < gotCoins; i += 1) {
+    if (gotCoins.big > 0) {
+      this.coinCount += gotCoins.big
+      this.coinCredits += gotCoins.big * BIG_COIN_VALUE * (this.power === 'cash' ? 2 : 1)
+      this.sound.bigCoin()
+      this.effects.burst(new THREE.Vector3(this.x, 1.4, RACE_CONFIG.playerZ - 0.6), '#ffd23a', 30, 8)
+    }
+    for (let i = 0; i < gotCoins.small; i += 1) {
       this.coinCount += 1
       this.coinCredits += this.power === 'cash' ? 4 : 2
       this.sound.coin(this.coinStreak)
@@ -778,7 +784,6 @@ export class RaceGame {
     const accent = new THREE.MeshBasicMaterial({ color: POWERS.wings.color, toneMapped: false, fog: false })
     const metal = new THREE.MeshStandardMaterial({ color: '#b9c2cc', metalness: 0.85, roughness: 0.28, emissive: '#101820', emissiveIntensity: 0.6 })
     const dark = new THREE.MeshStandardMaterial({ color: '#0b0e12', metalness: 0.5, roughness: 0.5 })
-    const flameMat = new THREE.MeshBasicMaterial({ color: '#7cc8ff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })
     const glowMat = new THREE.SpriteMaterial({ map: this.glow, color: '#6cb8ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
     for (const side of [-1, 1]) {
       const pod = new THREE.Group()
@@ -801,13 +806,37 @@ export class RaceGame {
       band.position.z = 0.15
       const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.3, 18).rotateX(Math.PI / 2), dark)
       nozzle.position.z = -0.95
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.5, 14).rotateX(-Math.PI / 2), flameMat)
+      // chama em camadas: núcleo branco, corpo azul-ciano e envelope azul, mais discos de choque e faíscas
+      const flame = new THREE.Group()
       flame.name = 'flame'
-      flame.position.z = -1.8
+      flame.position.z = -1.0
+      const layers: Array<[number, number, number, string, number]> = [[0.27, 3.0, 0.3, '#2f7bff', 0.35], [0.19, 2.2, 0.2, '#58c8ff', 0.6], [0.1, 1.4, 0.1, '#ffffff', 0.95]]
+      for (const [r, len, , color, opacity] of layers) {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(r, len, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -len / 2),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }),
+        )
+        cone.name = 'layer'
+        cone.userData.len = len
+        flame.add(cone)
+      }
+      for (let k = 0; k < 4; k += 1) {
+        const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0).scale(1, 1, 1.9), new THREE.MeshBasicMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }))
+        diamond.name = 'diamond'
+        diamond.userData.k = k
+        diamond.position.z = -0.45 - k * 0.5
+        flame.add(diamond)
+      }
+      for (let k = 0; k < 7; k += 1) {
+        const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: k % 2 ? '#ffd9a0' : '#9fe0ff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
+        spark.name = 'spark'
+        spark.userData.k = k
+        flame.add(spark)
+      }
       const glow = new THREE.Sprite(glowMat)
       glow.name = 'flameGlow'
-      glow.position.z = -1.15
-      glow.scale.set(1.1, 1.1, 1)
+      glow.position.z = -1.1
+      glow.scale.set(1.3, 1.3, 1)
       const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.5), dark)
       pylon.position.set(-side * 0.46, -0.03, 0)
       pod.add(body, lip, mouth, fan, band, nozzle, flame, glow, pylon)
@@ -840,12 +869,28 @@ export class RaceGame {
       if (left) this.aura.visible = false // pisca no final para avisar que acaba
     }
     if (this.power === 'wings') {
-      const flick = 0.85 + Math.sin(this.elapsed * 38) * 0.12 + Math.sin(this.elapsed * 23) * 0.08
+      const boostLen = 1 + Math.min(0.5, Math.max(0, this.speed - 25) / 60) + (this.boostTimer > 0 ? 0.35 : 0)
       for (const pod of this.wings.children) {
         pod.getObjectByName('fan')?.rotateZ(dt * 40)
         const flame = pod.getObjectByName('flame')
-        if (flame) { flame.scale.set(flick, flick, 0.8 + flick * 0.5) }
-        pod.getObjectByName('flameGlow')?.scale.setScalar(0.9 + flick * 0.4)
+        if (flame) {
+          const flick = 0.88 + Math.sin(this.elapsed * 41 + pod.position.x) * 0.1 + Math.sin(this.elapsed * 27) * 0.07
+          for (const child of flame.children) {
+            if (child.name === 'layer') child.scale.set(flick, flick, boostLen * (0.9 + flick * 0.12))
+            else if (child.name === 'diamond') {
+              const k = child.userData.k as number
+              child.position.z = -(0.4 + k * 0.52) * boostLen
+              child.scale.setScalar(Math.max(0.2, (1 - k * 0.22) * (0.7 + Math.sin(this.elapsed * 55 + k * 1.7) * 0.3)))
+            } else if (child.name === 'spark') {
+              const k = child.userData.k as number
+              const life = (this.elapsed * 2.4 + k * 0.143) % 1
+              child.position.set(Math.sin(k * 12.9 + life * 5) * 0.12 * life, Math.cos(k * 7.1) * 0.12 * life, -0.3 - life * 3.4 * boostLen)
+              child.scale.setScalar(0.28 * (1 - life) + 0.04)
+              ;(child as THREE.Sprite).material.opacity = 0.9 * (1 - life)
+            }
+          }
+        }
+        pod.getObjectByName('flameGlow')?.scale.setScalar(1.0 + (0.88 + Math.sin(this.elapsed * 41) * 0.1) * 0.4)
       }
     }
     this.powerFx.update(dt, this.elapsed, on ? this.power : null, this.x, this.altitude, RACE_CONFIG.playerZ, this.speed, this.playerVisual)
