@@ -57,12 +57,17 @@ export const GLB_CAR_LIST = [
   { id: 'cadillac-75', label: 'Cadillac 75 1953', type: 'CLÁSSICO', length: 5.6, paint: /^Body$/, rank: 6, price: 2600 },
   { id: 'm3-sedan', flip: true, label: 'BMW M3 Sedan 2013', type: 'ESPORTIVO', length: 4.7, paint: /^body$/, rank: 8, price: 4900 },
   { id: 'yangwang-u9', label: 'BYD Yangwang U9', type: 'SUPERESPORTIVO', length: 4.97, paint: /Carpaint$/, rank: 10, price: 9800 },
+  { id: 'vw-gol', label: 'VW Gol', type: 'HATCH', length: 3.9, paint: /^Body$/, rank: 2, price: 700 },
+  { id: 'uno-turbo', label: 'Fiat Uno Turbo', type: 'HATCH ESPORTIVO', length: 3.7, paint: /Carrosserie/, rank: 3, price: 1100 },
+  { id: 'maybach', label: 'Mercedes-Maybach 2022', type: 'LUXO', length: 5.5, paint: /Car_Paint_With_Flakes/, rank: 9, price: 6900 },
+  { id: 'centenario', label: 'Lamborghini Centenario', type: 'SUPERESPORTIVO', length: 4.9, rank: 10, price: 9700 },
+  { id: 'f1-sf23', label: 'Ferrari F1 SF23', type: 'FÓRMULA 1', length: 5.6, rank: 10, price: 12000 },
 ] as const satisfies readonly GlbCarDef[]
 
 export type GlbCarId = (typeof GLB_CAR_LIST)[number]['id']
 
 /** Carros fora do trânsito (a versão leve ficou sem forma). */
-const NO_TRAFFIC: readonly string[] = ['m4-csl']
+const NO_TRAFFIC: readonly string[] = ['m4-csl', 'f1-sf23']
 
 /**
  * Carros que circulam no trânsito de uma fase do mapa (1 = Brasil … 8 = Europa famosa):

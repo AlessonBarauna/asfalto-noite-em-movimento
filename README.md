@@ -117,6 +117,11 @@ Modelos 3D adicionais da garagem (Sketchfab), otimizados em `public/models/<id>.
 - "Low Poly Car - Cadillac 75 Sedan 1953" by tedpermana (https://sketchfab.com/tedpermana), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `cadillac-75.glb`
 - "BMW M3 Sedan 2013" by David_Holiday (https://sketchfab.com/David_Holiday), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `m3-sedan.glb`
 - "2024 BYD Yangwang U9" by Ddiaz Design (https://sketchfab.com/ddiaz-design), licensed under CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/) — `yangwang-u9.glb`
+- "Volkswagen Gol" by marcianozx (https://sketchfab.com/marcianozx), licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/) — `vw-gol.glb`
+- "Fiat Uno Turbo I.E Mk2" by boitaloran (https://sketchfab.com/boitaloran), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `uno-turbo.glb`
+- "Mercedes-Benz Maybach 2022" by Mpgs Studios (https://sketchfab.com/mpgs.studio), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `maybach.glb`
+- "Lamborghini Centenario LP-770 Interior SDC" by SDC PERFORMANCE™️ (https://sketchfab.com/3Duae), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `centenario.glb`
+- "Scuderia Ferrari F1 SF23 2023" by Redgrund (https://sketchfab.com/redgrund), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) — `f1-sf23.glb`
 
 ## Preview Tweak
 
