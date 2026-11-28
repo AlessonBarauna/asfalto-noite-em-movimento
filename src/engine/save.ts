@@ -7,6 +7,9 @@ import { defaultCareer, parseCareer, type CareerState } from '../game/career/car
 import { defaultPowerLevels, parsePowerLevels, type PowerLevels } from '../game/powers'
 import { cityById, defaultWorld, parseWorld, FIRST_CITY, type WorldState } from '../game/career/world'
 
+/** Preço pago pelos carros antigos que saíram da garagem (devolvido na migração do save). */
+const LEGACY_VEHICLE_REFUND: Readonly<Record<string, number>> = { uno: 400, palio: 550, celta: 650, corsa: 850, onix: 1600, hb20: 1500, saveiro: 2200, fiorino: 2500 }
+
 export type Locale = 'en' | 'zh-CN'
 export type Quality = 'low' | 'medium' | 'high'
 
@@ -129,6 +132,14 @@ export function parseSave(raw: string | null): SaveData {
     : typeof data.version === 'number' && data.version >= 4 && Array.isArray(data.unlockedVehicles)
       ? [...new Set(data.unlockedVehicles.filter((id): id is PlayerVehicleId => VEHICLES.includes(id as PlayerVehicleId)))]
       : ['gol-g5']
+  // Carros antigos feitos no código saíram da garagem (viraram modelos realistas): quem comprou recebe o valor de volta.
+  let legacyRefund = 0
+  for (const [id, price] of Object.entries(LEGACY_VEHICLE_REFUND)) {
+    const at = unlockedVehicles.indexOf(id as PlayerVehicleId)
+    if (at < 0) continue
+    unlockedVehicles.splice(at, 1)
+    if (data.version !== 3) legacyRefund += price
+  }
   if (!unlockedVehicles.includes('gol-g5')) unlockedVehicles.unshift('gol-g5')
   // O esportivo agora é recompensa da patente 10; quem já o tinha em saves anteriores continua com ele.
   const unlockedPaints = typeof data.version === 'number' && data.version >= 5 && Array.isArray(data.unlockedPaints)
@@ -192,7 +203,7 @@ export function parseSave(raw: string | null): SaveData {
     playerHeadlights,
     unlockedHeadlights,
     unlockedVehicles,
-    credits: Number.isFinite(data.credits) ? Math.max(0, Math.floor(data.credits as number)) : base.credits,
+    credits: (Number.isFinite(data.credits) ? Math.max(0, Math.floor(data.credits as number)) : base.credits) + legacyRefund,
     lifetimeCredits: Number.isFinite(data.lifetimeCredits) ? Math.max(0, Math.floor(data.lifetimeCredits as number)) : base.lifetimeCredits,
     completedRuns: Number.isFinite(data.completedRuns) ? Math.max(0, Math.floor(data.completedRuns as number)) : base.completedRuns,
     ...(() => {

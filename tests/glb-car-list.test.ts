@@ -17,3 +17,18 @@ describe('trânsito por fase do mapa', () => {
     }
   })
 })
+
+describe('variedade do trânsito', () => {
+  it('todos os carros que podem circular aparecem em alguma fase do mapa', async () => {
+    const { trafficCarsForStage, GLB_CAR_LIST, NO_TRAFFIC } = await import('../src/game/glb-car-list')
+    const seen = new Set<string>()
+    for (let stage = 1; stage <= 8; stage += 1) trafficCarsForStage(stage).forEach(id => seen.add(id))
+    const missing = GLB_CAR_LIST.filter(c => !NO_TRAFFIC.includes(c.id) && !seen.has(c.id)).map(c => c.id)
+    expect(missing).toEqual([])
+  })
+  it('cada fase usa 14 modelos', async () => {
+    const { trafficCarsForStage } = await import('../src/game/glb-car-list')
+    expect(trafficCarsForStage(1)).toHaveLength(14)
+    expect(new Set(trafficCarsForStage(1)).size).toBeGreaterThanOrEqual(10)
+  })
+})
