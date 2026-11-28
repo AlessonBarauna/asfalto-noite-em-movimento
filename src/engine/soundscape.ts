@@ -269,6 +269,14 @@ export class Soundscape {
     this.tone(120, 360, 0.45, 'triangle', 0.1)
   }
 
+  /** Tilintar curto da moeda; sobe de tom nas moedas seguidas da mesma fileira. */
+  coin(step = 0): void {
+    if (this.ctx.state !== 'running') return
+    const f = 880 * Math.pow(1.0595, Math.min(7, step))
+    this.tone(f, f * 1.01, 0.09, 'square', 0.06)
+    this.tone(f * 1.5, f * 1.5, 0.16, 'triangle', 0.08, 0.06)
+  }
+
   powerEnd(): void {
     if (this.ctx.state !== 'running') return
     ;[784, 523.25, 392].forEach((f, i) => this.tone(f, f * 0.98, 0.22, 'triangle', 0.13, i * 0.1))

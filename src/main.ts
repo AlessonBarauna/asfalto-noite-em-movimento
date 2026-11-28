@@ -58,6 +58,7 @@ async function boot(): Promise<void> {
     },
     setSensitivity: value => { save.update({ sensitivity: value }); input.sensitivity = save.data.sensitivity; ui.setSensitivity(save.data.sensitivity) },
     openLeaderboard: () => { ui.showLeaderboard(save.data.leaderboard) },
+    toggleCamera: () => { game?.toggleCamera() },
     toggleSound: () => {
       save.update({ muted: !save.data.muted })
       applySettings()
@@ -256,8 +257,8 @@ async function boot(): Promise<void> {
     }
   }
   function bankProgress(distance: number, nearMisses: number): number {
-    const extra = game?.bonus ?? { distance: 0, nearMisses: 0 }
-    const base = calculateRacePayout(distance, nearMisses).credits + calculateRacePayout(extra.distance, extra.nearMisses).credits
+    const extra = game?.bonus ?? { distance: 0, nearMisses: 0, coinCredits: 0 }
+    const base = calculateRacePayout(distance, nearMisses).credits + calculateRacePayout(extra.distance, extra.nearMisses).credits + extra.coinCredits
     const earned = Math.floor(base * cityMultiplier(game?.city ?? 'cidade').credits * cityDifficulty(save.data.city))
     const credits = Math.max(0, earned - bankedCredits)
     const meters = Math.max(0, distance - bankedDistance)

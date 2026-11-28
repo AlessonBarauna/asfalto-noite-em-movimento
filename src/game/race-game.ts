@@ -14,6 +14,9 @@ import { BRAZILIAN_TRAFFIC_MODELS, createBrazilianTrafficVehicle } from './traff
 import { tuning } from './tuning'
 import { applyGarageVisuals } from './garage-visuals'
 import { PowerFx } from './power-fx'
+import { Coins } from './coins'
+import { Pedestrians } from './pedestrians'
+import { createCockpit } from './cockpit'
 import { Effects } from './fx'
 import { createSupercar, loadedSupercar } from './supercar'
 import { trafficCarsForStage, type GlbCarId } from './glb-car-list'
@@ -30,6 +33,7 @@ export type RaceSnapshot = {
   speedKmh: number
   lives: number
   nearMisses: number
+  coins: number
   nitro: number
   elapsed: number
   level: number
@@ -77,6 +81,14 @@ export class RaceGame {
   private powerLevels: PowerLevels = defaultPowerLevels()
   private flyY = 0
   private altitude = 0
+  private coinField!: Coins
+  private pedestrians!: Pedestrians
+  private coinCount = 0
+  private coinCredits = 0
+  private coinStreak = 0
+  private coinStreakTimer = 0
+  private cockpit = false
+  private cockpitRig?: ReturnType<typeof createCockpit>
   private pickupGap = FIRST_PICKUP_DISTANCE
   private readonly pickups: Array<{ mesh: THREE.Group; id: PowerId }> = []
   private readonly pickupProtos = new Map<PowerId, THREE.Group>()
@@ -132,6 +144,8 @@ export class RaceGame {
     this.applyTrafficTier()
     this.createCarLights()
     this.createPowerVisuals()
+    this.coinField = new Coins(this.world.scene, this.glow)
+    this.pedestrians = new Pedestrians(this.world.scene, RACE_CONFIG.roadHalfWidth, 4.2, this.random)
     this.world.scene.add(this.effects.mesh)
     this.sound = new Soundscape(audio)
     this.sound.start()
@@ -231,6 +245,7 @@ export class RaceGame {
   setCity(cityId: string, theme: ScenarioId): void {
     this.scenarioId = theme
     const scenario = this.world.setCity(cityId, theme)
+    this.pedestrians.setCity(cityId)
     this.applyTrafficTier(cityId)
     const rain = cityRain(cityId, scenario.rain) && this.renderer.rainAllowed
     this.setRain(rain)
@@ -264,6 +279,10 @@ export class RaceGame {
     this.nearMisses = 0
     this.bonusDistance = 0
     this.bonusNearMisses = 0
+    this.coinCount = 0
+    this.coinCredits = 0
+    this.coinStreak = 0
+    this.coinField.reset()
     this.carsJumped = 0
     this.hits = 0
     this.clearPowers()
@@ -405,6 +424,17 @@ export class RaceGame {
     this.spawnTimer -= dt
     if (this.spawnTimer <= 0) this.spawnTraffic()
     this.updatePickups(movement, dt)
+    if (this.input.consume('camera')) this.toggleCamera()
+    this.coinStreakTimer = Math.max(0, this.coinStreakTimer - dt)
+    if (this.coinStreakTimer <= 0) this.coinStreak = 0
+    const gotCoins = this.coinField.update(movement, dt, this.elapsed, { x: this.x, z: RACE_CONFIG.playerZ, altitude: this.altitude }, laneCenter, this.random, RACE_CONFIG.spawnDistance, true)
+    for (let i = 0; i < gotCoins; i += 1) {
+      this.coinCount += 1
+      this.coinCredits += this.power === 'cash' ? 4 : 2
+      this.sound.coin(this.coinStreak)
+      this.coinStreak += 1
+      this.coinStreakTimer = 0.7
+    }
     if (this.engineVoice && this.engineVoice.playbackRate) {
       this.engineVoice.playbackRate.setTargetAtTime(0.84 + Math.min(0.5, this.speed / 120), this.audio.ctx.currentTime, 0.08)
     }
@@ -440,6 +470,27 @@ export class RaceGame {
       this.renderer.render(this.world.scene, this.camera)
       return this.snapshot()
     }
+    const inCockpit = this.cockpit && this.mode !== 'title'
+    this.applyCockpit(inCockpit)
+    if (inCockpit) {
+      const jitter = this.mode === 'playing' ? speed01 * 0.012 : 0
+      const eyeX = this.x * 0.96 - 0.35
+      this.camera.position.set(eyeX + (Math.random() - 0.5) * jitter, 1.14 + this.altitude + (Math.random() - 0.5) * jitter + this.hitShake * 0.08, RACE_CONFIG.playerZ - 0.2)
+      this.camera.lookAt(eyeX + this.steer * 2.2, 1.05 + this.altitude * 0.5, -40)
+      this.camera.fov = 72 + this.fovBoost * 0.7
+      this.camera.updateProjectionMatrix()
+      if (this.cockpitRig) this.cockpitRig.wheel.rotation.z = -this.steer * 1.4
+      this.wheelSpin += this.speed * dt / 0.35
+      for (const w of this.playerWheels) w.rotation.x = this.wheelSpin
+      this.world.animate(dt, this.speed)
+      this.pedestrians.update(this.speed * dt, dt)
+      this.effects.update(dt)
+      this.updateCarLights(boosting)
+      this.sound.update(dt, { speed: this.speed, throttle: THREE.MathUtils.clamp(0.25 + Math.max(0, this.input.move.y) * 0.75, 0, 1), boosting, driving: this.mode === 'playing', level: levelForDistance(this.distance), airborne: this.jumpY > 0 })
+      this.renderer.setFx(speed01, this.hitFlash)
+      this.renderer.render(this.world.scene, this.camera)
+      return this.snapshot()
+    }
     const rumble = this.mode === 'playing' ? speed01 * 0.035 : 0
     this.camera.position.set(
       this.cameraX * 0.36 + (Math.random() - 0.5) * rumble,
@@ -451,6 +502,7 @@ export class RaceGame {
     this.wheelSpin += (this.mode === 'title' ? 0 : this.speed) * dt / 0.35
     for (const w of this.playerWheels) w.rotation.x = this.wheelSpin
     this.world.animate(dt, this.mode === 'title' ? 14 : this.speed)
+    this.pedestrians.update((this.mode === 'title' ? 14 : this.speed) * dt, dt)
     this.effects.update(dt)
     this.updateCarLights(boosting)
     this.sound.update(dt, {
@@ -468,6 +520,7 @@ export class RaceGame {
 
   snapshot(): RaceSnapshot {
     return {
+      coins: this.coinCount,
       score: calculateScore(this.distance, this.nearMisses),
       distance: this.distance,
       speedKmh: this.mode === 'title' ? 0 : this.speed * 3.6,
@@ -690,6 +743,26 @@ export class RaceGame {
     }
   }
 
+  /** Alterna entre a câmera de trás e a visão de dentro do carro (tecla V). */
+  toggleCamera(): void {
+    this.cockpit = !this.cockpit
+  }
+
+  get insideView(): boolean {
+    return this.cockpit
+  }
+
+  private applyCockpit(on: boolean): void {
+    if (!this.cockpitRig) {
+      this.cockpitRig = createCockpit()
+      this.cockpitRig.group.visible = false
+      this.camera.add(this.cockpitRig.group)
+      this.world.scene.add(this.camera)
+    }
+    this.cockpitRig.group.visible = on
+    this.playerVisual.visible = !on
+  }
+
   /** Aura colorida, asas e orbes (protótipos reaproveitados a cada sorteio). */
   private createPowerVisuals(): void {
     const aura = new THREE.Mesh(
@@ -701,12 +774,44 @@ export class RaceGame {
     aura.visible = false
     this.aura = aura
     this.player.add(aura)
-    const wingMat = new THREE.MeshBasicMaterial({ color: POWERS.wings.color, transparent: true, opacity: 0.8, toneMapped: false, fog: false, side: THREE.DoubleSide })
+    // Turbinas a jato modernas nos dois lados (a frente do carro é +Z no espaço local).
+    const accent = new THREE.MeshBasicMaterial({ color: POWERS.wings.color, toneMapped: false, fog: false })
+    const metal = new THREE.MeshStandardMaterial({ color: '#b9c2cc', metalness: 0.85, roughness: 0.28, emissive: '#101820', emissiveIntensity: 0.6 })
+    const dark = new THREE.MeshStandardMaterial({ color: '#0b0e12', metalness: 0.5, roughness: 0.5 })
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#7cc8ff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false })
+    const glowMat = new THREE.SpriteMaterial({ map: this.glow, color: '#6cb8ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
     for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 0.8), wingMat)
-      wing.position.set(side * 1.65, 0.85, 0.1)
-      wing.rotation.z = side * 0.18
-      this.wings.add(wing)
+      const pod = new THREE.Group()
+      pod.position.set(side * 1.5, 0.78, 0.15)
+      pod.scale.setScalar(1.25)
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 1.7, 22).rotateX(Math.PI / 2), metal)
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 8, 24), accent)
+      lip.position.z = 0.86
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.27, 22), dark)
+      mouth.position.z = 0.87
+      const fan = new THREE.Group()
+      fan.name = 'fan'
+      for (let k = 0; k < 9; k += 1) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.045, 0.02), metal)
+        blade.rotation.z = (k / 9) * Math.PI
+        fan.add(blade)
+      }
+      fan.position.z = 0.84
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.08, 22, 1, true).rotateX(Math.PI / 2), accent)
+      band.position.z = 0.15
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.3, 18).rotateX(Math.PI / 2), dark)
+      nozzle.position.z = -0.95
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.5, 14).rotateX(-Math.PI / 2), flameMat)
+      flame.name = 'flame'
+      flame.position.z = -1.8
+      const glow = new THREE.Sprite(glowMat)
+      glow.name = 'flameGlow'
+      glow.position.z = -1.15
+      glow.scale.set(1.1, 1.1, 1)
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.5), dark)
+      pylon.position.set(-side * 0.46, -0.03, 0)
+      pod.add(body, lip, mouth, fan, band, nozzle, flame, glow, pylon)
+      this.wings.add(pod)
     }
     this.wings.visible = false
     this.player.add(this.wings)
@@ -726,8 +831,8 @@ export class RaceGame {
 
   private updatePowerVisuals(dt: number): void {
     const on = this.power !== null && this.mode === 'playing'
-    this.aura.visible = on
-    this.wings.visible = this.power === 'wings'
+    this.aura.visible = on && !this.cockpit
+    this.wings.visible = this.power === 'wings' && !this.cockpit
     if (on && this.power) {
       ;(this.aura.material as THREE.MeshBasicMaterial).color.set(POWERS[this.power].color)
       ;(this.aura.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(this.elapsed * 8) * 0.06 + (this.power === 'ghost' ? 0.08 : 0)
@@ -735,15 +840,20 @@ export class RaceGame {
       if (left) this.aura.visible = false // pisca no final para avisar que acaba
     }
     if (this.power === 'wings') {
-      const flap = Math.sin(this.elapsed * 14) * 0.22
-      this.wings.children.forEach((wing, i) => { wing.rotation.z = (i === 0 ? -1 : 1) * (0.18 + flap) })
+      const flick = 0.85 + Math.sin(this.elapsed * 38) * 0.12 + Math.sin(this.elapsed * 23) * 0.08
+      for (const pod of this.wings.children) {
+        pod.getObjectByName('fan')?.rotateZ(dt * 40)
+        const flame = pod.getObjectByName('flame')
+        if (flame) { flame.scale.set(flick, flick, 0.8 + flick * 0.5) }
+        pod.getObjectByName('flameGlow')?.scale.setScalar(0.9 + flick * 0.4)
+      }
     }
     this.powerFx.update(dt, this.elapsed, on ? this.power : null, this.x, this.altitude, RACE_CONFIG.playerZ, this.speed, this.playerVisual)
   }
 
   /** Distância e quase-batidas feitas com "Créditos em dobro" ativo (pagas uma segunda vez). */
-  get bonus(): { distance: number; nearMisses: number } {
-    return { distance: this.bonusDistance, nearMisses: this.bonusNearMisses }
+  get bonus(): { distance: number; nearMisses: number; coinCredits: number } {
+    return { distance: this.bonusDistance, nearMisses: this.bonusNearMisses, coinCredits: this.coinCredits }
   }
 
   /** Som de comemoração (contrato entregue). */
